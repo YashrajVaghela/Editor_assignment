@@ -6,23 +6,18 @@ const { Server } = require("socket.io")
 const connectDB = require("./db")
 const authRoutes = require("./routes/authRoutes")
 const Document = require("./models/Document")
+const { transform, applyOp } = require("./ot")
 
 const PORT = process.env.PORT || 4000
 
-// connect to mongodb first
 connectDB()
 
-// make express app
 const app = express()
 app.use(express.json())
-
-// routes
 app.use("/api/auth", authRoutes)
 
-// make http server from express app
 const server = http.createServer(app)
 
-// attach socket.io to that http server
 const io = new Server(server, {
   cors: {
     origin: "http://localhost:5173",
@@ -30,42 +25,76 @@ const io = new Server(server, {
   }
 })
 
-// when a client connects
+// in-memory store per document
+// docId -> { content, version, history: [op, op, ...] }
+// history keeps all ops so we can transform late-arriving ops
+const docs = {}
+
 io.on("connection", (socket) => {
   console.log("a user connected", socket.id)
 
-  // client sends this event to open a document
-  // data = { documentId }
   socket.on("join-document", async (documentId) => {
-    // join a socket.io room for this document
-    // so we can broadcast only to people editing the same doc
     socket.join(documentId)
     console.log(socket.id, "joined document", documentId)
 
-    // load the document from mongodb
-    // if it doesnt exist yet, create it with empty content
-    let document = await Document.findById(documentId)
-    if (!document) {
-      document = await Document.create({ _id: documentId, content: "" })
+    // load from mongodb if not already in memory
+    if (!docs[documentId]) {
+      // findOneAndUpdate with upsert = create if not exists, never duplicate key error
+      const doc = await Document.findByIdAndUpdate(
+        documentId,
+        { $setOnInsert: { content: "" } },
+        { upsert: true, new: true }
+      )
+      docs[documentId] = {
+        content: doc.content,
+        version: 0,
+        history: []
+      }
     }
 
-    // send the current content back to just this client
-    socket.emit("load-document", document.content)
+    const doc = docs[documentId]
+
+    // send current content + version to the new client
+    socket.emit("load-document", {
+      content: doc.content,
+      version: doc.version
+    })
   })
 
-  // client sends this whenever they type something
-  // data = the full updated content (delta from quill or just raw text)
-  socket.on("send-changes", (documentId, delta) => {
-    // broadcast to everyone else in the same room
-    // we use socket.to() so the sender doesnt get their own changes back
-    socket.to(documentId).emit("receive-changes", delta)
-  })
+  // client sends an op when they type
+  // op = { type, position, text/length, baseVersion }
+  // baseVersion = what version of the doc they were on when they made the edit
+  socket.on("send-op", (documentId, op) => {
+    const doc = docs[documentId]
+    if (!doc) return
 
-  // client sends this to save to mongodb
-  // we do this on a debounce from the frontend side
-  socket.on("save-document", async (documentId, content) => {
-    await Document.findByIdAndUpdate(documentId, { content })
-    console.log("document saved", documentId)
+    // the op was made against baseVersion
+    // but the doc might have moved on since then
+    // we need to transform the op against everything that happened after baseVersion
+    let transformedOp = op
+
+    for (let i = op.baseVersion; i < doc.history.length; i++) {
+      transformedOp = transform(doc.history[i], transformedOp)
+    }
+
+    // apply the transformed op to the current content
+    doc.content = applyOp(doc.content, transformedOp)
+    doc.version++
+
+    // add to history so future ops can be transformed against this one
+    doc.history.push(transformedOp)
+
+    // send the transformed op + new version back to everyone in the room
+    // the sender also gets it back so they can reconcile their local state
+    io.to(documentId).emit("receive-op", {
+      op: transformedOp,
+      version: doc.version
+    })
+
+    // save to mongodb (debounced in memory, just write every op for now)
+    Document.findByIdAndUpdate(documentId, { content: doc.content }).catch(
+      (err) => console.log("save error", err.message)
+    )
   })
 
   socket.on("disconnect", () => {
