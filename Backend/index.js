@@ -68,18 +68,22 @@ io.on("connection", (socket) => {
       version: doc.version
     })
 
+    // store username on socket first
+    socket.username = currentUsername
+
     // tell everyone in the room who is here now
     const room = io.sockets.adapter.rooms.get(documentId)
+    const seen = new Set()
     const usersInRoom = []
     if (room) {
       for (const socketId of room) {
         const s = io.sockets.sockets.get(socketId)
-        if (s && s.username) usersInRoom.push(s.username)
+        if (s && s.username && !seen.has(s.username)) {
+          seen.add(s.username)
+          usersInRoom.push(s.username)
+        }
       }
     }
-    // store username on socket so others can read it
-    socket.username = currentUsername
-    usersInRoom.push(currentUsername)
 
     io.to(documentId).emit("presence-update", usersInRoom)
   })

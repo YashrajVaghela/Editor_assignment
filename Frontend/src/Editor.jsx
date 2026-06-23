@@ -10,6 +10,7 @@ export default function Editor({ username }) {
 
   const versionRef = useRef(0)
   const contentRef = useRef("")
+  const hasJoinedRef = useRef(false)  // track if we already joined once
 
   // queue for ops typed while offline — replayed on reconnect
   const offlineQueueRef = useRef([])
@@ -20,6 +21,7 @@ export default function Editor({ username }) {
   useEffect(() => {
     // pass username so server knows who this is
     socket.emit("join-document", DOCUMENT_ID, username)
+    hasJoinedRef.current = true
 
     socket.on("load-document", ({ content, version }) => {
       setContent(content)
@@ -54,8 +56,10 @@ export default function Editor({ username }) {
 
     socket.on("connect", () => {
       setConnected(true)
-      // re-join on reconnect so server sends us fresh content
-      socket.emit("join-document", DOCUMENT_ID, username)
+      // only re-join on reconnect (not first connect — already done above)
+      if (hasJoinedRef.current) {
+        socket.emit("join-document", DOCUMENT_ID, username)
+      }
     })
 
     socket.on("disconnect", () => {
