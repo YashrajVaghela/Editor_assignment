@@ -8,7 +8,7 @@ const DOCUMENT_ID = "default-doc"
 // how long to wait after typing stops before saving to mongodb
 const SAVE_INTERVAL = 2000
 
-export default function Editor() {
+export default function Editor({ username }) {
   const [content, setContent] = useState("")
   const [connected, setConnected] = useState(false)
   const isRemoteChange = useRef(false)

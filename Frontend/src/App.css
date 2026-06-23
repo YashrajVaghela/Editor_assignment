@@ -77,3 +77,114 @@ body {
   color: #888;
   font-size: 0.9rem;
 }
+
+/* ── app header ── */
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.app-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9rem;
+  color: #9cdcfe;
+}
+
+.logout-btn {
+  background: transparent;
+  border: 1px solid #3c3c3c;
+  color: #d4d4d4;
+  padding: 4px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.logout-btn:hover {
+  background: #2d2d2d;
+}
+
+/* ── auth page ── */
+.auth-page {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1e1e1e;
+}
+
+.auth-box {
+  background: #2d2d2d;
+  padding: 32px;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 360px;
+  border: 1px solid #3c3c3c;
+}
+
+.auth-box h2 {
+  margin-bottom: 24px;
+  color: #9cdcfe;
+  font-size: 1.3rem;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form input {
+  padding: 10px 12px;
+  background: #1e1e1e;
+  border: 1px solid #3c3c3c;
+  border-radius: 4px;
+  color: #d4d4d4;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.auth-form input:focus {
+  border-color: #9cdcfe;
+}
+
+.auth-form button {
+  padding: 10px;
+  background: #0e639c;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.auth-form button:hover {
+  background: #1177bb;
+}
+
+.auth-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-error {
+  color: #f48771;
+  font-size: 0.85rem;
+}
+
+.auth-switch {
+  margin-top: 16px;
+  font-size: 0.85rem;
+  color: #888;
+  text-align: center;
+}
+
+.auth-switch span {
+  color: #9cdcfe;
+  cursor: pointer;
+  text-decoration: underline;
+}
