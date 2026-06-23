@@ -1,16 +1,25 @@
 require("dotenv").config()
 
 const http = require("http")
+const express = require("express")
 const { Server } = require("socket.io")
-const connectDB = require("./db")
+const connectDB = require("./utils/db")
+const authRoutes = require("./routes/authRoutes")
 
 const PORT = process.env.PORT || 4000
 
 // connect to mongodb first
 connectDB()
 
-// make a plain http server
-const server = http.createServer()
+// make express app
+const app = express()
+app.use(express.json())
+
+// routes
+app.use("/api/auth", authRoutes)
+
+// make http server from express app
+const server = http.createServer(app)
 
 // attach socket.io to that http server
 const io = new Server(server, {
