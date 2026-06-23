@@ -1,0 +1,128 @@
+/* ── Reset & base ────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #0f1117;
+  color: #e2e8f0;
+}
+
+/* ── App layout ──────────────────────────────────────────────────── */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ── Toolbar ─────────────────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  background: #1a1d27;
+  border-bottom: 1px solid #2d3048;
+  flex-shrink: 0;
+}
+
+.toolbar__title {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #a78bfa;
+}
+
+.toolbar__meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.8rem;
+}
+
+/* ── Status badge ────────────────────────────────────────────────── */
+.status {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 500;
+  font-size: 0.75rem;
+}
+
+.status--connecting {
+  background: #374151;
+  color: #9ca3af;
+}
+
+.status--connected {
+  background: #065f46;
+  color: #6ee7b7;
+}
+
+.status--disconnected {
+  background: #78350f;
+  color: #fcd34d;
+}
+
+.status--error {
+  background: #7f1d1d;
+  color: #fca5a5;
+}
+
+.presence {
+  color: #94a3b8;
+}
+
+.revision {
+  color: #4b5563;
+  font-size: 0.7rem;
+  font-family: monospace;
+}
+
+/* ── Overlay (loading / error) ───────────────────────────────────── */
+.overlay {
+  text-align: center;
+  padding: 0.5rem 1rem;
+  background: #1e293b;
+  font-size: 0.85rem;
+  color: #94a3b8;
+  border-bottom: 1px solid #2d3048;
+  flex-shrink: 0;
+}
+
+.overlay--warn {
+  background: #451a03;
+  color: #fed7aa;
+  border-bottom-color: #92400e;
+}
+
+/* ── Editor ──────────────────────────────────────────────────────── */
+.editor {
+  flex: 1;
+  width: 100%;
+  padding: 1.5rem 2rem;
+  background: #0f1117;
+  color: #e2e8f0;
+  font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  border: none;
+  outline: none;
+  resize: none;
+  caret-color: #a78bfa;
+}
+
+.editor:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.editor::placeholder {
+  color: #374151;
+}
