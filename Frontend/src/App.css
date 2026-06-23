@@ -1,0 +1,79 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-family: sans-serif;
+  height: 100vh;
+}
+
+#root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px;
+  gap: 16px;
+}
+
+.app-title {
+  font-size: 1.4rem;
+  color: #9cdcfe;
+}
+
+.editor-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3c3c3c;
+}
+
+.doc-title {
+  font-size: 0.9rem;
+  color: #cccccc;
+}
+
+.status-dot {
+  font-size: 0.8rem;
+  color: #4ec9b0;
+}
+
+.editor {
+  flex: 1;
+  width: 100%;
+  padding: 20px;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-size: 1rem;
+  font-family: "Courier New", monospace;
+  line-height: 1.6;
+  border: none;
+  outline: none;
+  resize: none;
+}
+
+.status {
+  padding: 20px;
+  color: #888;
+  font-size: 0.9rem;
+}
