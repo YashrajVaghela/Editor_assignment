@@ -14,6 +14,9 @@ export default function Editor({ username }) {
   // queue for ops typed while offline — replayed on reconnect
   const offlineQueueRef = useRef([])
 
+  // undo stack — each entry is the inverse op
+  const undoStackRef = useRef([])
+
   useEffect(() => {
     // pass username so server knows who this is
     socket.emit("join-document", DOCUMENT_ID, username)
@@ -87,6 +90,34 @@ export default function Editor({ username }) {
       offlineQueueRef.current.push(op)
       console.log("offline — queued op, total queued:", offlineQueueRef.current.length)
     }
+
+    // push the inverse op onto the undo stack
+    // inverse of insert = delete, inverse of delete = insert
+    const inverseOp = invertOp(op, newContent)
+    undoStackRef.current.push(inverseOp)
+  }
+
+  function handleUndo() {
+    if (undoStackRef.current.length === 0) return
+
+    const inverseOp = undoStackRef.current.pop()
+    inverseOp.baseVersion = versionRef.current
+
+    const newContent = applyOp(contentRef.current, inverseOp)
+    setContent(newContent)
+    contentRef.current = newContent
+
+    if (socket.connected) {
+      socket.emit("send-op", DOCUMENT_ID, inverseOp)
+    }
+  }
+
+  // ctrl+z / cmd+z keyboard shortcut
+  function handleKeyDown(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+      e.preventDefault()
+      handleUndo()
+    }
   }
 
   return (
@@ -94,6 +125,9 @@ export default function Editor({ username }) {
       <div className="toolbar">
         <span className="doc-title">Shared Document</span>
         <div className="toolbar-right">
+          <button className="undo-btn" onClick={handleUndo} title="Undo (Ctrl+Z)">
+            ↩ Undo
+          </button>
           {/* presence indicator */}
           <div className="presence">
             {users.map((u) => (
@@ -114,6 +148,7 @@ export default function Editor({ username }) {
         className="editor"
         value={content}
         onChange={handleChange}
+        onKeyDown={handleKeyDown}
         placeholder="Start typing... your changes will sync in real time"
       />
     </div>
@@ -145,7 +180,12 @@ function diffToOp(oldStr, newStr) {
     return { type: "insert", position: start, text: insertedText }
   }
   if (deletedLength > 0) {
-    return { type: "delete", position: start, length: deletedLength }
+    return {
+      type: "delete",
+      position: start,
+      length: deletedLength,
+      deletedText: oldStr.slice(start, oldEnd)  // save for undo
+    }
   }
   return null
 }
@@ -158,4 +198,28 @@ function applyOp(content, op) {
     return content.slice(0, op.position) + content.slice(op.position + op.length)
   }
   return content
+}
+
+// invert an op so we can undo it
+// inverse of insert("hello" at 5) = delete(5 chars at 5)
+// inverse of delete(3 chars at 2) = insert(the deleted text back at 2)
+function invertOp(op, contentAfterOp) {
+  if (op.type === "insert") {
+    return {
+      type: "delete",
+      position: op.position,
+      length: op.text.length
+    }
+  }
+  if (op.type === "delete") {
+    // we need the text that was deleted — get it from content before the op
+    // contentAfterOp has the deletion already applied, so we can't get it back here
+    // instead we store the deleted text on the op when we create it
+    return {
+      type: "insert",
+      position: op.position,
+      text: op.deletedText || ""
+    }
+  }
+  return op
 }
