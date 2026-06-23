@@ -33,9 +33,15 @@ const docs = {}
 io.on("connection", (socket) => {
   console.log("a user connected", socket.id)
 
-  socket.on("join-document", async (documentId) => {
+  // track which doc and username this socket belongs to
+  let currentDocId = null
+  let currentUsername = null
+
+  socket.on("join-document", async (documentId, username) => {
     socket.join(documentId)
-    console.log(socket.id, "joined document", documentId)
+    currentDocId = documentId
+    currentUsername = username || "Anonymous"
+    console.log(currentUsername, "joined document", documentId)
 
     // load from mongodb if not already in memory
     if (!docs[documentId]) {
@@ -59,6 +65,21 @@ io.on("connection", (socket) => {
       content: doc.content,
       version: doc.version
     })
+
+    // tell everyone in the room who is here now
+    const room = io.sockets.adapter.rooms.get(documentId)
+    const usersInRoom = []
+    if (room) {
+      for (const socketId of room) {
+        const s = io.sockets.sockets.get(socketId)
+        if (s && s.username) usersInRoom.push(s.username)
+      }
+    }
+    // store username on socket so others can read it
+    socket.username = currentUsername
+    usersInRoom.push(currentUsername)
+
+    io.to(documentId).emit("presence-update", usersInRoom)
   })
 
   // client sends an op when they type
@@ -99,6 +120,19 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log("user disconnected", socket.id)
+
+    // tell remaining users in the room someone left
+    if (currentDocId) {
+      const room = io.sockets.adapter.rooms.get(currentDocId)
+      const usersInRoom = []
+      if (room) {
+        for (const socketId of room) {
+          const s = io.sockets.sockets.get(socketId)
+          if (s && s.username) usersInRoom.push(s.username)
+        }
+      }
+      io.to(currentDocId).emit("presence-update", usersInRoom)
+    }
   })
 })
 

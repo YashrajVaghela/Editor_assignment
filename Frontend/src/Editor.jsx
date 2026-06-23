@@ -6,26 +6,35 @@ const DOCUMENT_ID = "default-doc"
 export default function Editor({ username }) {
   const [content, setContent] = useState("")
   const [connected, setConnected] = useState(false)
+  const [users, setUsers] = useState([])
 
-  // we track version locally so we know what baseVersion to send with each op
   const versionRef = useRef(0)
-
-  // we keep a ref of content too so we can compute diffs
   const contentRef = useRef("")
 
-  useEffect(() => {
-    socket.emit("join-document", DOCUMENT_ID)
+  // queue for ops typed while offline — replayed on reconnect
+  const offlineQueueRef = useRef([])
 
-    // server sends content + version when we join
+  useEffect(() => {
+    // pass username so server knows who this is
+    socket.emit("join-document", DOCUMENT_ID, username)
+
     socket.on("load-document", ({ content, version }) => {
       setContent(content)
       contentRef.current = content
       versionRef.current = version
       setConnected(true)
+
+      // replay any ops that were queued while offline
+      if (offlineQueueRef.current.length > 0) {
+        console.log("replaying", offlineQueueRef.current.length, "offline ops")
+        offlineQueueRef.current.forEach((op) => {
+          op.baseVersion = versionRef.current
+          socket.emit("send-op", DOCUMENT_ID, op)
+        })
+        offlineQueueRef.current = []
+      }
     })
 
-    // server broadcasts a transformed op to everyone in the room
-    // we apply it to our local content
     socket.on("receive-op", ({ op, version }) => {
       setContent((prev) => {
         const next = applyOp(prev, op)
@@ -35,45 +44,71 @@ export default function Editor({ username }) {
       versionRef.current = version
     })
 
-    socket.on("connect", () => setConnected(true))
-    socket.on("disconnect", () => setConnected(false))
+    // presence — list of usernames currently in the doc
+    socket.on("presence-update", (userList) => {
+      setUsers(userList)
+    })
+
+    socket.on("connect", () => {
+      setConnected(true)
+      // re-join on reconnect so server sends us fresh content
+      socket.emit("join-document", DOCUMENT_ID, username)
+    })
+
+    socket.on("disconnect", () => {
+      setConnected(false)
+    })
 
     return () => {
       socket.off("load-document")
       socket.off("receive-op")
+      socket.off("presence-update")
       socket.off("connect")
       socket.off("disconnect")
     }
-  }, [])
+  }, [username])
 
   function handleChange(e) {
     const newContent = e.target.value
     const oldContent = contentRef.current
 
-    // figure out what changed — turn it into an op
     const op = diffToOp(oldContent, newContent)
     if (!op) return
 
-    // attach the version we are currently on
     op.baseVersion = versionRef.current
 
-    // optimistically update local state right away (feels instant)
     setContent(newContent)
     contentRef.current = newContent
 
-    // send the op to the server
-    socket.emit("send-op", DOCUMENT_ID, op)
-  }
-
-  if (!connected) {
-    return <div className="status">Connecting to server...</div>
+    if (socket.connected) {
+      socket.emit("send-op", DOCUMENT_ID, op)
+    } else {
+      // offline — queue the op, will replay when we reconnect
+      offlineQueueRef.current.push(op)
+      console.log("offline — queued op, total queued:", offlineQueueRef.current.length)
+    }
   }
 
   return (
     <div className="editor-wrapper">
       <div className="toolbar">
         <span className="doc-title">Shared Document</span>
-        <span className="status-dot">● Live</span>
+        <div className="toolbar-right">
+          {/* presence indicator */}
+          <div className="presence">
+            {users.map((u) => (
+              <span key={u} className="presence-badge" title={u}>
+                {u[0].toUpperCase()}
+              </span>
+            ))}
+            <span className="presence-count">
+              {users.length} {users.length === 1 ? "person" : "people"} editing
+            </span>
+          </div>
+          <span className={connected ? "status-dot" : "status-dot offline"}>
+            {connected ? "● Live" : "○ Reconnecting..."}
+          </span>
+        </div>
       </div>
       <textarea
         className="editor"
@@ -85,18 +120,14 @@ export default function Editor({ username }) {
   )
 }
 
-// turn old string + new string into a single insert or delete op
-// works for one keystroke at a time (paste, delete selection also handled)
 function diffToOp(oldStr, newStr) {
   if (oldStr === newStr) return null
 
-  // find where the strings start to differ
   let start = 0
   while (start < oldStr.length && start < newStr.length && oldStr[start] === newStr[start]) {
     start++
   }
 
-  // find where they converge again from the end
   let oldEnd = oldStr.length
   let newEnd = newStr.length
   while (oldEnd > start && newEnd > start && oldStr[oldEnd - 1] === newStr[newEnd - 1]) {
@@ -107,26 +138,18 @@ function diffToOp(oldStr, newStr) {
   const deletedLength = oldEnd - start
   const insertedText = newStr.slice(start, newEnd)
 
-  if (deletedLength > 0 && insertedText.length > 0) {
-    // replace = delete then insert
-    // for simplicity we just send as insert
-    // the deleted part stays — not perfect but close enough for base
-    // full fix: send two ops or a replace op type
+  if (insertedText.length > 0 && deletedLength > 0) {
     return { type: "insert", position: start, text: insertedText }
   }
-
   if (insertedText.length > 0) {
     return { type: "insert", position: start, text: insertedText }
   }
-
   if (deletedLength > 0) {
     return { type: "delete", position: start, length: deletedLength }
   }
-
   return null
 }
 
-// apply an op to a string — same logic as server side
 function applyOp(content, op) {
   if (op.type === "insert") {
     return content.slice(0, op.position) + op.text + content.slice(op.position)

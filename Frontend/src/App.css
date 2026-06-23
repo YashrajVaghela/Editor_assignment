@@ -188,3 +188,39 @@ body {
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* ── presence ── */
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.presence {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.presence-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0e639c;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+
+.presence-count {
+  font-size: 0.78rem;
+  color: #888;
+}
+
+.status-dot.offline {
+  color: #f48771;
+}
