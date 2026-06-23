@@ -2,6 +2,7 @@ require("dotenv").config()
 
 const http = require("http")
 const express = require("express")
+const cors = require("cors")
 const { Server } = require("socket.io")
 const connectDB = require("./db")
 const authRoutes = require("./routes/authRoutes")
@@ -13,6 +14,7 @@ const PORT = process.env.PORT || 4000
 connectDB()
 
 const app = express()
+app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }))
 app.use(express.json())
 app.use("/api/auth", authRoutes)
 
@@ -20,7 +22,7 @@ const server = http.createServer(app)
 
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:5173",
+    origin: process.env.CLIENT_URL || "http://localhost:5173",
     methods: ["GET", "POST"]
   }
 })

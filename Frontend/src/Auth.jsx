@@ -2,6 +2,9 @@ import { useState } from "react"
 
 // simple login / register form
 // toggles between two modes with the same form
+
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:4000"
+
 export default function Auth({ onLogin }) {
   const [isLogin, setIsLogin] = useState(true)
   const [username, setUsername] = useState("")
@@ -15,8 +18,8 @@ export default function Auth({ onLogin }) {
     setLoading(true)
 
     const url = isLogin
-      ? "http://localhost:4000/api/auth/login"
-      : "http://localhost:4000/api/auth/register"
+      ? `${BACKEND_URL}/api/auth/login`
+      : `${BACKEND_URL}/api/auth/register`
 
     try {
       const res = await fetch(url, {
